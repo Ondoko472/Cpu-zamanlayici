@@ -1,40 +1,40 @@
 /*
- * CPU Süreç Zamanlayıcı Simülasyonu: FCFS, SJF (kesintisiz), Round Robin
- * Kısıtlar: yalnızca stdio.h, struct yok, malloc/free yok.
+ * CPU SÃ¼reÃ§ ZamanlayÄ±cÄ± SimÃ¼lasyonu: FCFS, SJF (kesintisiz), Round Robin
+ * KÄ±sÄ±tlar: yalnÄ±zca stdio.h, struct yok, malloc/free yok.
  *
- * Girdi formatı (scanf ile okunur; dosyadan okutmak için: ./zamanlayici < girdi.txt):
+ * Girdi formatÄ± (scanf ile okunur; dosyadan okutmak iÃ§in: ./zamanlayici < girdi.txt):
  *   n quantum
  *   gelis_1 cpu_1
  *   ...
  *   gelis_n cpu_n
- * Süreç numaraları 1..n olarak girişteki sıraya göre verilir.
+ * SÃ¼reÃ§ numaralarÄ± 1..n olarak giriÅŸteki sÄ±raya gÃ¶re verilir.
  *
- * Not: Çıktı metinleri, konsol karakter sorunu çıkmasın diye Türkçe karaktersiz yazılmıştır.
+ * Not: Ã‡Ä±ktÄ± metinleri, konsol karakter sorunu Ã§Ä±kmasÄ±n diye TÃ¼rkÃ§e karaktersiz yazÄ±lmÄ±ÅŸtÄ±r.
  */
 #include <stdio.h>
 
-#define MAX     20      /* en fazla süreç sayısı */
-#define MAXBLOK 1000    /* Gantt şemasındaki en fazla blok sayısı */
-#define SATIR   6       /* Gantt şemasında satır başına blok sayısı */
+#define MAX     20      /* en fazla sÃ¼reÃ§ sayÄ±sÄ± */
+#define MAXBLOK 1000    /* Gantt ÅŸemasÄ±ndaki en fazla blok sayÄ±sÄ± */
+#define SATIR   6       /* Gantt ÅŸemasÄ±nda satÄ±r baÅŸÄ±na blok sayÄ±sÄ± */
 
-/* ---- Global değişkenler (sayaçlar ve ortak diziler; hocadan izin alındı) ---- */
-int n, quantum;                 /* süreç sayısı ve zaman dilimi */
-int gelis[MAX], cpu[MAX];       /* paralel diziler: girdi (algoritmalar değiştirmez) */
-int kalan[MAX], bitis[MAX];     /* paralel diziler: algoritmanın çalışma verisi */
+/* ---- Global deÄŸiÅŸkenler (sayaÃ§lar ve ortak diziler; hocadan izin alÄ±ndÄ±) ---- */
+int n, quantum;                 /* sÃ¼reÃ§ sayÄ±sÄ± ve zaman dilimi */
+int gelis[MAX], cpu[MAX];       /* paralel diziler: girdi (algoritmalar deÄŸiÅŸtirmez) */
+int kalan[MAX], bitis[MAX];     /* paralel diziler: algoritmanÄ±n Ã§alÄ±ÅŸma verisi */
 
-int gProc[MAXBLOK];             /* Gantt: blok sahibi (0..n-1, boşta için -1) */
-int gBas[MAXBLOK], gSon[MAXBLOK];   /* Gantt: blok başlangıç ve bitiş zamanı */
-int gSayi;                      /* Gantt: blok sayısı */
-int baglam;                     /* bağlam değişimi sayacı */
-int sonProc;                    /* Gantt'a eklenen son SÜREÇ bloğunun sahibi (-1: yok) */
+int gProc[MAXBLOK];             /* Gantt: blok sahibi (0..n-1, boÅŸta iÃ§in -1) */
+int gBas[MAXBLOK], gSon[MAXBLOK];   /* Gantt: blok baÅŸlangÄ±Ã§ ve bitiÅŸ zamanÄ± */
+int gSayi;                      /* Gantt: blok sayÄ±sÄ± */
+int baglam;                     /* baÄŸlam deÄŸiÅŸimi sayacÄ± */
+int sonProc;                    /* Gantt'a eklenen son SÃœREÃ‡ bloÄŸunun sahibi (-1: yok) */
 
 /* ======================================================================
- * ORTAK FONKSİYONLAR
+ * ORTAK FONKSÄ°YONLAR
  * ====================================================================== */
 
-/* Yazan: Çağdaş Yalın
- * Sistemi sıfırlar: kalan süreleri CPU süresine eşitler, bitişleri ve
- * Gantt/bağlam sayaçlarını temizler. Her algoritmadan önce çağrılır. */
+/* Yazan: Ã‡aÄŸdaÅŸ YalÄ±n
+ * Sistemi sÄ±fÄ±rlar: kalan sÃ¼releri CPU sÃ¼resine eÅŸitler, bitiÅŸleri ve
+ * Gantt/baÄŸlam sayaÃ§larÄ±nÄ± temizler. Her algoritmadan Ã¶nce Ã§aÄŸrÄ±lÄ±r. */
 void sistemSifirla(void)
 {
     int i;
@@ -47,9 +47,9 @@ void sistemSifirla(void)
     sonProc = -1;
 }
 
-/* Yazan: Çağdaş Yalın
- * Süreç listesini scanf ile okur ve geçerliliğini denetler.
- * Başarılıysa 1, hatalıysa 0 döndürür. */
+/* Yazan: Ã‡aÄŸdaÅŸ YalÄ±n
+ * SÃ¼reÃ§ listesini scanf ile okur ve geÃ§erliliÄŸini denetler.
+ * BaÅŸarÄ±lÄ±ysa 1, hatalÄ±ysa 0 dÃ¶ndÃ¼rÃ¼r. */
 int girdiOku(void)
 {
     int i;
@@ -63,12 +63,12 @@ int girdiOku(void)
 }
 
 /* Yazan: Kaan Nafi Demir
- * Gantt şemasına bir blok ekler. proc = -1 ise boşta bloğudur.
- * Bağlam değişimi kuralı: süreç bloğu, önceki SÜREÇ bloğundan farklıysa
- * sayaç artar; ilk süreç ve boşta blokları sayılmaz. */
+ * Gantt ÅŸemasÄ±na bir blok ekler. proc = -1 ise boÅŸta bloÄŸudur.
+ * BaÄŸlam deÄŸiÅŸimi kuralÄ±: sÃ¼reÃ§ bloÄŸu, Ã¶nceki SÃœREÃ‡ bloÄŸundan farklÄ±ysa
+ * sayaÃ§ artar; ilk sÃ¼reÃ§ ve boÅŸta bloklarÄ± sayÄ±lmaz. */
 void gantEkle(int proc, int bas, int son)
 {
-    if (gSayi >= MAXBLOK) return;           /* dizi taşmasını önler */
+    if (gSayi >= MAXBLOK) return;           /* dizi taÅŸmasÄ±nÄ± Ã¶nler */
     if (proc >= 0) {
         if (sonProc != -1 && sonProc != proc)
             baglam++;
@@ -80,9 +80,9 @@ void gantEkle(int proc, int bas, int son)
     gSayi++;
 }
 
-/* Yazan: Çağdaş Yalın
- * Bitmemiş süreçler arasında en erken geliş zamanını döndürür.
- * CPU boşta kaldığında saatin nereye ilerleyeceğini belirler. */
+/* Yazan: Ã‡aÄŸdaÅŸ YalÄ±n
+ * BitmemiÅŸ sÃ¼reÃ§ler arasÄ±nda en erken geliÅŸ zamanÄ±nÄ± dÃ¶ndÃ¼rÃ¼r.
+ * CPU boÅŸta kaldÄ±ÄŸÄ±nda saatin nereye ilerleyeceÄŸini belirler. */
 int enErkenGelis(void)
 {
     int i, en = -1;
@@ -93,7 +93,7 @@ int enErkenGelis(void)
 }
 
 /* Yazan: Kaan Nafi Demir
- * Gantt şemasını yazar; her satırda en fazla SATIR blok bulunur. */
+ * Gantt ÅŸemasÄ±nÄ± yazar; her satÄ±rda en fazla SATIR blok bulunur. */
 void gantYazdir(void)
 {
     int i;
@@ -108,9 +108,9 @@ void gantYazdir(void)
     }
 }
 
-/* Yazan: Yunus Kaan Uçarkaya
- * Sonuç tablosunu süreç numarası sırasıyla yazar.
- * Dönüş = bitiş - geliş, bekleme = dönüş - CPU süresi. */
+/* Yazan: Yunus Kaan UÃ§arkaya
+ * SonuÃ§ tablosunu sÃ¼reÃ§ numarasÄ± sÄ±rasÄ±yla yazar.
+ * DÃ¶nÃ¼ÅŸ = bitiÅŸ - geliÅŸ, bekleme = dÃ¶nÃ¼ÅŸ - CPU sÃ¼resi. */
 void tabloYazdir(void)
 {
     int i, donus, bekleme;
@@ -123,10 +123,10 @@ void tabloYazdir(void)
     }
 }
 
-/* Yazan: Yunus Kaan Uçarkaya
- * İki sonucu (ortalama bekleme, ortalama dönüş) tek return ile
- * döndürmek mümkün olmadığından, sonuçları adresle (pointer) verir.
- * Çağıran taraftaki iki değişken bu fonksiyon içinde değişir. */
+/* Yazan: Yunus Kaan UÃ§arkaya
+ * Ä°ki sonucu (ortalama bekleme, ortalama dÃ¶nÃ¼ÅŸ) tek return ile
+ * dÃ¶ndÃ¼rmek mÃ¼mkÃ¼n olmadÄ±ÄŸÄ±ndan, sonuÃ§larÄ± adresle (pointer) verir.
+ * Ã‡aÄŸÄ±ran taraftaki iki deÄŸiÅŸken bu fonksiyon iÃ§inde deÄŸiÅŸir. */
 void ortalamalar(double *ortBek, double *ortDon)
 {
     int i, topBek = 0, topDon = 0;
@@ -138,10 +138,10 @@ void ortalamalar(double *ortBek, double *ortDon)
     *ortDon = (double)topDon / n;
 }
 
-/* Yazan: Yunus Kaan Uçarkaya
- * static yerel değişken örneği: sayac kapsamı yalnızca bu fonksiyondur
- * (dışarıdan görünmez) ama ömrü program boyuncadır; çağrılar arasında
- * değerini korur. Algoritmanın kaçıncı çalıştırma olduğunu verir. */
+/* Yazan: Yunus Kaan UÃ§arkaya
+ * static yerel deÄŸiÅŸken Ã¶rneÄŸi: sayac kapsamÄ± yalnÄ±zca bu fonksiyondur
+ * (dÄ±ÅŸarÄ±dan gÃ¶rÃ¼nmez) ama Ã¶mrÃ¼ program boyuncadÄ±r; Ã§aÄŸrÄ±lar arasÄ±nda
+ * deÄŸerini korur. AlgoritmanÄ±n kaÃ§Ä±ncÄ± Ã§alÄ±ÅŸtÄ±rma olduÄŸunu verir. */
 int calistirmaNo(void)
 {
     static int sayac = 0;
@@ -149,13 +149,13 @@ int calistirmaNo(void)
     return sayac;
 }
 
-/* Yazan: Yunus Kaan Uçarkaya
- * Bir algoritmanın çıktısını yazar: başlık, Gantt, tablo, özet.
- * tur: 1=FCFS, 2=SJF, 3=Round Robin. Ortalama bekleme süresini,
- * karşılaştırmada kullanılmak üzere *ortBek adresine yazar. */
+/* Yazan: Yunus Kaan UÃ§arkaya
+ * Bir algoritmanÄ±n Ã§Ä±ktÄ±sÄ±nÄ± yazar: baÅŸlÄ±k, Gantt, tablo, Ã¶zet.
+ * tur: 1=FCFS, 2=SJF, 3=Round Robin. Ortalama bekleme sÃ¼resini,
+ * karÅŸÄ±laÅŸtÄ±rmada kullanÄ±lmak Ã¼zere *ortBek adresine yazar. */
 void raporYaz(int tur, double *ortBek)
 {
-    double ortDon;      /* yerel: yalnızca bu fonksiyonda gerekli */
+    double ortDon;      /* yerel: yalnÄ±zca bu fonksiyonda gerekli */
 
     printf("\n==== %d) ", calistirmaNo());
     if (tur == 1)      printf("FCFS");
@@ -172,16 +172,16 @@ void raporYaz(int tur, double *ortBek)
 }
 
 /* Yazan: Kaan Nafi Demir
- * Üç algoritmanın ortalama bekleme sürelerini yan yana yazar ve en
- * düşüğü belirtir. Dizi adresle geldiği için içeriğe erişir (okuma).
- * Eşitlikte sıradaki ilk algoritma (FCFS, SJF, RR) seçilir. */
+ * ÃœÃ§ algoritmanÄ±n ortalama bekleme sÃ¼relerini yan yana yazar ve en
+ * dÃ¼ÅŸÃ¼ÄŸÃ¼ belirtir. Dizi adresle geldiÄŸi iÃ§in iÃ§eriÄŸe eriÅŸir (okuma).
+ * EÅŸitlikte sÄ±radaki ilk algoritma (FCFS, SJF, RR) seÃ§ilir. */
 void karsilastir(double ort[])
 {
     int i, en = 0;
     printf("\n==== KARSILASTIRMA (ortalama bekleme) ====\n");
     printf("FCFS: %.2f   SJF: %.2f   RR: %.2f\n", ort[0], ort[1], ort[2]);
     for (i = 1; i < 3; i++)
-        if (ort[i] < ort[en])       /* < sayesinde eşitlikte ilk olan kalır */
+        if (ort[i] < ort[en])       /* < sayesinde eÅŸitlikte ilk olan kalÄ±r */
             en = i;
     printf("En dusuk: ");
     if (en == 0)      printf("FCFS\n");
@@ -190,19 +190,19 @@ void karsilastir(double ort[])
 }
 
 /* ======================================================================
- * ALGORİTMALAR
+ * ALGORÄ°TMALAR
  * ====================================================================== */
 
-/* Yazan: Çağdaş Yalın
- * Süreç numaralarını geliş zamanına göre (eşitlikte küçük numara önce)
- * sıralayıp sira[] dizisine yazar. Dizi adresle geçtiği için çağıranın
- * dizisi doğrudan değişir. Orijinal gelis[] ve cpu[] bozulmaz. */
+/* Yazan: Ã‡aÄŸdaÅŸ YalÄ±n
+ * SÃ¼reÃ§ numaralarÄ±nÄ± geliÅŸ zamanÄ±na gÃ¶re (eÅŸitlikte kÃ¼Ã§Ã¼k numara Ã¶nce)
+ * sÄ±ralayÄ±p sira[] dizisine yazar. Dizi adresle geÃ§tiÄŸi iÃ§in Ã§aÄŸÄ±ranÄ±n
+ * dizisi doÄŸrudan deÄŸiÅŸir. Orijinal gelis[] ve cpu[] bozulmaz. */
 void fcfsSiraOlustur(int sira[])
 {
     int i, j, anahtar;
     for (i = 0; i < n; i++)
         sira[i] = i;
-    for (i = 1; i < n; i++) {           /* eklemeli sıralama (kararlı) */
+    for (i = 1; i < n; i++) {           /* eklemeli sÄ±ralama (kararlÄ±) */
         anahtar = sira[i];
         j = i - 1;
         while (j >= 0 && gelis[sira[j]] > gelis[anahtar]) {
@@ -213,9 +213,9 @@ void fcfsSiraOlustur(int sira[])
     }
 }
 
-/* Yazan: Çağdaş Yalın
- * FCFS: süreçler geliş sırasıyla kesintisiz çalışır. CPU boşta
- * kalırsa saat sürecin gelişine ilerletilir ve BOS bloğu eklenir. */
+/* Yazan: Ã‡aÄŸdaÅŸ YalÄ±n
+ * FCFS: sÃ¼reÃ§ler geliÅŸ sÄ±rasÄ±yla kesintisiz Ã§alÄ±ÅŸÄ±r. CPU boÅŸta
+ * kalÄ±rsa saat sÃ¼recin geliÅŸine ilerletilir ve BOS bloÄŸu eklenir. */
 void fcfs(void)
 {
     int sira[MAX];
@@ -235,11 +235,11 @@ void fcfs(void)
     }
 }
 
-/* Yazan: Yunus Kaan Uçarkaya
- * SJF (kesintisiz): CPU boşaldığında gelmiş ve bitmemiş süreçlerden
- * CPU süresi en kısa olanı seçer. Eşitlikte geliş zamanı erken, o da
- * eşitse numarası küçük olan seçilir (döngü artan numarayla ve
- * kesin karşılaştırmayla ilerlediği için numara kuralı kendiliğinden sağlanır). */
+/* Yazan: Yunus Kaan UÃ§arkaya
+ * SJF (kesintisiz): CPU boÅŸaldÄ±ÄŸÄ±nda gelmiÅŸ ve bitmemiÅŸ sÃ¼reÃ§lerden
+ * CPU sÃ¼resi en kÄ±sa olanÄ± seÃ§er. EÅŸitlikte geliÅŸ zamanÄ± erken, o da
+ * eÅŸitse numarasÄ± kÃ¼Ã§Ã¼k olan seÃ§ilir (dÃ¶ngÃ¼ artan numarayla ve
+ * kesin karÅŸÄ±laÅŸtÄ±rmayla ilerlediÄŸi iÃ§in numara kuralÄ± kendiliÄŸinden saÄŸlanÄ±r). */
 void sjf(void)
 {
     int t = 0, biten = 0, i, sec, gec;
@@ -253,7 +253,7 @@ void sjf(void)
                     sec = i;
             }
         }
-        if (sec == -1) {                /* gelmiş süreç yok: boşta */
+        if (sec == -1) {                /* gelmiÅŸ sÃ¼reÃ§ yok: boÅŸta */
             gec = enErkenGelis();
             gantEkle(-1, t, gec);
             t = gec;
@@ -268,10 +268,10 @@ void sjf(void)
 }
 
 /* Yazan: Kaan Nafi Demir
- * Round Robin: süreçler P1..Pn sırasıyla dolaşılır; sırası gelen
- * süreç gelmiş ve bitmemişse en fazla quantum kadar çalışır, değilse
- * atlanır. Bir turda hiçbir süreç çalışmadıysa boşta kuralı uygulanır
- * ve yeni tur P1'den başlar. */
+ * Round Robin: sÃ¼reÃ§ler P1..Pn sÄ±rasÄ±yla dolaÅŸÄ±lÄ±r; sÄ±rasÄ± gelen
+ * sÃ¼reÃ§ gelmiÅŸ ve bitmemiÅŸse en fazla quantum kadar Ã§alÄ±ÅŸÄ±r, deÄŸilse
+ * atlanÄ±r. Bir turda hiÃ§bir sÃ¼reÃ§ Ã§alÄ±ÅŸmadÄ±ysa boÅŸta kuralÄ± uygulanÄ±r
+ * ve yeni tur P1'den baÅŸlar. */
 void roundRobin(void)
 {
     int t = 0, biten = 0, i, calisti, sure, gec;
@@ -291,7 +291,7 @@ void roundRobin(void)
                 calisti = 1;
             }
         }
-        if (!calisti && biten < n) {    /* tur boş geçti: boşta */
+        if (!calisti && biten < n) {    /* tur boÅŸ geÃ§ti: boÅŸta */
             gec = enErkenGelis();
             gantEkle(-1, t, gec);
             t = gec;
@@ -300,11 +300,11 @@ void roundRobin(void)
 }
 
 /* ======================================================================
- * ANA PROGRAM (grup birlikte yazdı)
+ * ANA PROGRAM (grup birlikte yazdÄ±)
  * ====================================================================== */
 int main(void)
 {
-    double ort[3];      /* yerel dizi: üç algoritmanın ortalama bekleme süreleri */
+    double ort[3];      /* yerel dizi: Ã¼Ã§ algoritmanÄ±n ortalama bekleme sÃ¼releri */
 
     if (!girdiOku()) {
         printf("Hatali girdi.\n");
